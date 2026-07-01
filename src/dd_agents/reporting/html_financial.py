@@ -1,0 +1,161 @@
+"""Revenue-at-Risk & Financial Impact renderer (Issue #102).
+
+Renders:
+1. Financial Impact Summary — key metrics strip
+2. Revenue-at-Risk Waterfall — CSS bar chart showing risk exposure by category
+3. Customer Concentration Treemap — CSS grid proportional to revenue
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from dd_agents.reporting.html_base import SectionRenderer
+from dd_agents.reporting.html_base import fmt_currency as _fmt_currency
+from dd_agents.reporting.html_charts import render_waterfall_chart
+
+
+def _fmt_pct(value: float) -> str:
+    """Format a percentage for display."""
+    return f"{value:.0f}%"
+
+
+class FinancialImpactRenderer(SectionRenderer):
+    """Render the Revenue-at-Risk & Financial Impact section."""
+
+    def render(self) -> str:
+        if not self.data or self.data.total_contracted_arr <= 0:
+            return ""
+
+        parts: list[str] = [
+            "<section id='sec-financial' class='report-section'>",
+            "<h2>Revenue-at-Risk & Financial Impact</h2>",
+        ]
+
+        parts.append(self._render_metrics_strip())
+        parts.append(self._render_waterfall())
+
+        if self.data.concentration_treemap:
+            parts.append(self._render_treemap())
+
+        # Data coverage note
+        cov = self.data.revenue_data_coverage
+        total = self.data.total_subjects
+        with_data = int(cov * total)
+        parts.append(
+            f"<p class='data-note'>Revenue data available for {with_data} of "
+            f"{total} entities ({_fmt_pct(cov * 100)}). "
+            f"Entities without revenue data are excluded from financial impact calculations.</p>"
+        )
+
+        parts.append("</section>")
+        return "\n".join(parts)
+
+    def _render_metrics_strip(self) -> str:
+        """Render key financial metrics strip."""
+        d = self.data
+        if d is None:
+            return ""
+        total = d.total_contracted_arr
+        adjusted = d.risk_adjusted_arr
+        exposure = total - adjusted
+        exposure_pct = (exposure / total * 100) if total > 0 else 0
+
+        return (
+            "<div class='metrics-strip'>"
+            f"<div class='metric-card'><div class='value'>{_fmt_currency(total)}</div>"
+            "<div class='label'>Total Contracted ARR</div></div>"
+            f"<div class='metric-card'><div class='value' style='color: var(--sev-p1, #fd7e14)'>"
+            f"{_fmt_currency(exposure)}</div>"
+            f"<div class='label'>Revenue at Risk ({_fmt_pct(exposure_pct)})</div></div>"
+            f"<div class='metric-card'><div class='value' style='color: var(--sev-p3, #198754)'>"
+            f"{_fmt_currency(adjusted)}</div>"
+            "<div class='label'>Risk-Adjusted ARR</div></div>"
+            "</div>"
+        )
+
+    def _render_waterfall(self) -> str:
+        """Render revenue-at-risk waterfall as an inline SVG chart (Issue #199)."""
+        d = self.data
+        if d is None:
+            return ""
+        total = d.total_contracted_arr
+        if total <= 0:
+            return ""
+
+        # Concise labels (SVG truncates to 30 chars); fold entity count into label.
+        category_labels: dict[str, str] = {
+            "change_of_control": "Change of Control",
+            "termination_for_convenience": "Termination for Conv.",
+            "customer_concentration": "Customer Concentration",
+            "pricing_risk": "Pricing & Discount",
+        }
+
+        deductions: list[dict[str, Any]] = []
+        for cat_key in (
+            "change_of_control",
+            "termination_for_convenience",
+            "customer_concentration",
+            "pricing_risk",
+        ):
+            cat_data = d.risk_waterfall.get(cat_key)
+            if not cat_data or cat_data.get("amount", 0.0) <= 0:
+                continue
+            amount = float(cat_data["amount"])
+            contracts = cat_data.get("contracts", 0)
+            label = f"{category_labels.get(cat_key, cat_key)} ({contracts})"
+            deductions.append({"label": label, "amount": amount})
+
+        # Pass the canonical de-duped Risk-Adjusted ARR as end_value: category
+        # amounts overlap (a subject at risk in two categories counts in both),
+        # so the sequential sum would double-count. risk_adjusted_arr is computed
+        # from the UNION of unique at-risk subjects (computed_metrics.py).
+        svg = render_waterfall_chart(
+            start_value=total,
+            deductions=deductions,
+            title="Revenue-at-Risk Waterfall",
+            end_value=d.risk_adjusted_arr,
+        )
+        if not svg:
+            return ""
+        return f"<h3>Revenue-at-Risk Waterfall</h3>\n{svg}"
+
+    def _render_treemap(self) -> str:
+        """Render customer concentration treemap using CSS grid."""
+        d = self.data
+        if d is None:
+            return ""
+        items = d.concentration_treemap
+        if not items:
+            return ""
+
+        risk_colors: dict[str, str] = {
+            "critical": "var(--sev-p0, #dc3545)",
+            "high": "var(--sev-p1, #fd7e14)",
+            "medium": "var(--sev-p2, #ffc107)",
+            "low": "var(--sev-p3, #6c757d)",
+        }
+
+        parts: list[str] = [
+            "<h3>Entity Revenue Concentration</h3>",
+            "<div style='display:flex;flex-wrap:wrap;gap:2px;min-height:120px'>",
+        ]
+
+        for item in items[:20]:  # Cap at 20 for readability
+            pct = item.get("pct", 0)
+            name = self.escape(str(item.get("display_name", "")))
+            revenue = _fmt_currency(item.get("revenue", 0))
+            risk = item.get("risk_level", "low")
+            color = risk_colors.get(risk, risk_colors["low"])
+            min_width = max(pct, 5)  # Minimum 5% width for visibility
+
+            parts.append(
+                f"<div style='flex-basis:{min_width}%;background:{color};"
+                f"padding:8px;color:#fff;border-radius:4px;min-width:60px' "
+                f'title="{name}: {revenue} ({_fmt_pct(pct)})">'
+                f"<strong>{name}</strong><br>{revenue} ({_fmt_pct(pct)})"
+                "</div>"
+            )
+
+        parts.append("</div>")
+        return "\n".join(parts)

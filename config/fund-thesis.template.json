@@ -1,0 +1,127 @@
+{
+  "config_version": "1.0.0",
+  "_readme": "VC pitch-deck screening config. This reuses the underlying M&A schema: 'buyer' = your fund, 'target' = the startup/deck being screened. The 7 VC specialists (market/team/product/traction/competitive/gtm/startup_financials) run instead of the 9 M&A specialists, which are disabled below. Add a 'fund_thesis' block to enable the Thesis Fit agent.",
+  "buyer": {
+    "name": "YOUR_FUND_NAME",
+    "ticker": "",
+    "exchange": "",
+    "notes": "This is your VC fund's identity, reusing the M&A 'buyer' field."
+  },
+  "target": {
+    "name": "STARTUP_NAME",
+    "subsidiaries": [],
+    "previous_names": [],
+    "acquired_entities": [],
+    "entity_name_variants_for_contract_matching": [
+      "STARTUP_SHORT_NAME",
+      "STARTUP_DBA_NAME"
+    ],
+    "notes": "This is the startup whose pitch deck is being screened, reusing the M&A 'target' field."
+  },
+  "entity_aliases": {
+    "canonical_to_variants": {
+      "STARTUP_NAME": ["STARTUP_SHORT_NAME", "STARTUP_DBA_NAME"]
+    },
+    "short_name_guard": [],
+    "exclusions": ["N/A", "TBD", "Various", "Unknown", "None"],
+    "parent_child": {}
+  },
+  "key_executives": [
+    {
+      "name": "FOUNDER_FULL_NAME",
+      "title": "CEO",
+      "company": "STARTUP_NAME",
+      "notes": ""
+    }
+  ],
+  "deal": {
+    "type": "investment",
+    "focus_areas": [
+      "market_sizing_methodology",
+      "founder_market_fit",
+      "moat_defensibility",
+      "revenue_growth",
+      "unit_economics"
+    ],
+    "notes": "type=investment signals a VC screening run rather than an acquisition."
+  },
+  "judge": {
+    "enabled": true,
+    "max_iteration_rounds": 2,
+    "score_threshold": 70,
+    "sampling_rates": {
+      "p0": 1.0,
+      "p1": 0.20,
+      "p2": 0.10,
+      "p3": 0.0
+    },
+    "ocr_completeness_check": true,
+    "cross_agent_contradiction_check": true
+  },
+  "execution": {
+    "execution_mode": "full",
+    "staleness_threshold": 3,
+    "force_full_on_config_change": true
+  },
+  "reporting": {
+    "report_schema_override": null,
+    "include_diff_sheet": true,
+    "include_metadata_sheet": true
+  },
+  "data_room": {
+    "path": "PATH_TO_PITCH_DECK_FOLDER",
+    "groups": {},
+    "reference_dir": "_reference"
+  },
+  "forensic_dd": {
+    "enabled": true,
+    "specialists": {
+      "disabled": [
+        "legal",
+        "finance",
+        "commercial",
+        "producttech",
+        "cybersecurity",
+        "hr",
+        "tax",
+        "regulatory",
+        "esg"
+      ]
+    },
+    "cross_domain": {
+      "enabled": true
+    }
+  },
+  "agent_models": {
+    "profile": "standard",
+    "overrides": {},
+    "routes": {},
+    "budget_limit_usd": null
+  },
+  "extraction": {
+    "ocr_backend": "auto"
+  },
+  "precedence": null,
+  "request_list": null,
+  "buyer_strategy": null,
+  "fund_thesis": {
+    "thesis": "REPLACE_WITH_YOUR_FUND_THESIS — e.g. 'We back technical founders building usage-based infrastructure for AI-native workflows, pre-seed through Series A, in markets with a clear regulatory or platform-shift timing edge.'",
+    "stage_focus": ["pre-seed", "seed"],
+    "check_size_range": "$250K-$1.5M",
+    "sector_focus": ["REPLACE_WITH_SECTORS"],
+    "geography_focus": ["REPLACE_WITH_GEOGRAPHIES"],
+    "ownership_target": "10-15%",
+    "key_criteria": [
+      "REPLACE_WITH_SPECIFIC_CRITERIA — e.g. 'technical founder with domain-specific prior experience'",
+      "usage-based or recurring revenue model preferred over one-time/services revenue",
+      "credible 'why now' timing narrative, not just a good idea"
+    ],
+    "anti_thesis": [
+      "REPLACE_WITH_HARD_RED_FLAGS — e.g. 'single non-technical founder building a deep-tech product'",
+      "hardware-first business model requiring capital-intensive manufacturing",
+      "no founder-market fit evidenced anywhere in the deck or team bios"
+    ],
+    "risk_tolerance": "aggressive",
+    "notes": "This block drives the Thesis Fit agent (see docs/user-guide/venture-capital-mode.md). Absent = Thesis Fit agent does not run and the report is a generic screening report with no fund-specific verdict."
+  }
+}
